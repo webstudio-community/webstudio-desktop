@@ -9,6 +9,7 @@ use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
+use tracing_subscriber::EnvFilter;
 use webstudio_relay::{DEFAULT_PORT, Relay};
 
 const PORTS_TO_TRY: u16 = 10;
@@ -44,7 +45,10 @@ fn setup(app: &AppHandle) -> Result<()> {
     let data_dir = app.path().app_local_data_dir()?;
     std::fs::create_dir_all(&data_dir)?;
     let log = File::create(data_dir.join("app.log"))?;
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| "warn,webstudio_relay=info,webstudio_desktop=info".into());
     tracing_subscriber::fmt()
+        .with_env_filter(filter)
         .with_ansi(false)
         .with_writer(Mutex::new(log))
         .init();

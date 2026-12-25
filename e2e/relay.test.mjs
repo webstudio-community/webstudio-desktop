@@ -88,6 +88,7 @@ before(async () => {
     logIn(mine.page, relayOrigin),
     logIn(other.page, instanceAddress),
   ]);
+  await mine.page.getByText("New project").waitFor();
 });
 
 beforeEach(async () => {

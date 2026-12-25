@@ -206,6 +206,7 @@ async fn serve(State(app): State<Arc<App>>, request: Request) -> Response {
     if !proxy::is_allowed(request.method(), request.headers()) {
         return (StatusCode::FORBIDDEN, "Cross-site request refused").into_response();
     }
+    let (method, uri) = (request.method().clone(), request.uri().clone());
     let result = if local == LocalHost::Dashboard && request.uri().path().starts_with("/_relay") {
         control::handle(app, request).await
     } else if let Some(session) = app.session() {
@@ -214,12 +215,14 @@ async fn serve(State(app): State<Arc<App>>, request: Request) -> Response {
         let location = format!("http://localhost:{}/_relay/", app.port);
         Ok((StatusCode::FOUND, [(header::LOCATION, location)]).into_response())
     };
-    result.unwrap_or_else(|error| {
+    let response = result.unwrap_or_else(|error| {
         tracing::error!(error = format!("{error:#}"), "request failed");
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             "The local relay failed. See its log.",
         )
             .into_response()
-    })
+    });
+    tracing::debug!(%method, path = uri.path(), status = response.status().as_u16(), "answered");
+    response
 }

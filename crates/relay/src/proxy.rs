@@ -280,6 +280,11 @@ async fn forward(
         headers.push((name.to_string(), value));
     }
 
+    // Without a full page load, the dashboard stays blank after a password login.
+    if target.path.starts_with("/auth/") && response.headers().contains_key("x-remix-redirect") {
+        headers.push(("x-remix-reload-document".to_owned(), "true".to_owned()));
+    }
+
     if parts.method == Method::POST && target.path == "/dashboard-logout" && status.is_success() {
         session.cache.clear_private()?;
     }
