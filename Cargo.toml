@@ -1,9 +1,15 @@
 [workspace]
 resolver = "2"
-members = ["crates/relay"]
+members = ["crates/relay", "src-tauri"]
+default-members = ["crates/relay"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/webstudio-community/webstudio-desktop"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
