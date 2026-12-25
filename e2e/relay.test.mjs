@@ -84,10 +84,9 @@ before(async () => {
   await mine.page.getByRole("textbox").fill(instanceAddress);
   await mine.page.getByRole("button", { name: "Connect" }).click();
   await mine.page.waitForURL("**/login?*");
-  await Promise.all([
-    logIn(mine.page, relayOrigin),
-    logIn(other.page, instanceAddress),
-  ]);
+  // One at a time: the first login ever creates the account.
+  await logIn(mine.page, relayOrigin);
+  await logIn(other.page, instanceAddress);
   await mine.page.getByText("My workspace").waitFor();
 });
 
