@@ -136,8 +136,16 @@ impl Relay {
         Ok(Self { app })
     }
 
-    /// The control page.
-    pub fn url(&self) -> String {
+    /// Every project of the instance, or the choice of an instance.
+    pub fn start_url(&self) -> String {
+        match self.app.session() {
+            Some(_) => format!("http://localhost:{}/dashboard", self.app.port),
+            None => self.control_url(),
+        }
+    }
+
+    /// The projects available offline and the connection settings.
+    pub fn control_url(&self) -> String {
         format!("http://localhost:{}/_relay/", self.app.port)
     }
 

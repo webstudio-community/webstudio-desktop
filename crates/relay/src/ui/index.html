@@ -23,7 +23,7 @@
   h2 { font-size: 16px; margin: 32px 0 8px; }
   p { margin: 0; }
   .muted { color: var(--muted); }
-  .grow { flex: 1 1 260px; min-width: 0; }
+  .grow { flex: 1 1 180px; min-width: 0; }
   button, .button, input {
     font: inherit; border-radius: 6px; border: 1px solid var(--line); padding: 7px 12px;
     background: var(--surface); color: inherit;
@@ -40,7 +40,8 @@
   .problem { margin-top: 12px; padding: 12px 14px; border-radius: 6px; background: var(--warning-surface); }
   .problem strong { color: var(--warning); }
   .problem .row { margin-top: 10px; }
-  form { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+  .choices { margin: 20px 0 16px; }
   input { flex: 1 1 260px; min-width: 0; }
   #error:not(:empty) { margin-bottom: 16px; padding: 10px 14px; border-radius: 6px; background: var(--warning-surface); color: var(--warning); }
 </style>
@@ -50,9 +51,11 @@
 </main>
 <script>
   const french = {
-    "Connect your Webstudio instance": "Connecter ton instance Webstudio",
+    "Where are your projects?": "Où sont tes projets ?",
+    "Your own server": "Ton propre serveur",
+    Continue: "Continuer",
     "Enter the address where you normally open Webstudio.": "Indique l'adresse où tu ouvres Webstudio d'habitude.",
-    "Instance address": "Adresse de l'instance",
+    "Address of your server": "Adresse de ton serveur",
     Connect: "Connecter",
     Cancel: "Annuler",
     Connected: "En ligne",
@@ -61,7 +64,7 @@
     "Work offline": "Travailler hors ligne",
     "Go back online": "Repasser en ligne",
     "All projects": "Tous les projets",
-    "Change instance": "Changer d'instance",
+    "Change server": "Changer de serveur",
     "On this computer": "Sur cet ordinateur",
     "Open a project from “All projects” while online: it will then be available here without a connection.":
       "Ouvre un projet depuis « Tous les projets » en étant en ligne : il sera ensuite disponible ici sans connexion.",
@@ -109,6 +112,7 @@
   let state;
   let busy = false;
   let editing = false;
+  let typed = "";
   let rendered;
 
   const h = (tag, props = {}, ...children) => {
@@ -151,31 +155,61 @@
   const button = (label, onclick, props = {}) =>
     h("button", { type: "button", textContent: t(label), onclick, ...props, disabled: busy || props.disabled === true });
 
+  const connect = async (address) => {
+    await act("instance", { address });
+    if (!editing && state.instance !== null) {
+      location.href = "/dashboard";
+    }
+  };
+
+  const cloud = "https://apps.webstudio.is";
+
   const connectForm = () => {
     const input = h("input", {
       name: "address",
       required: true,
       placeholder: "https://webstudio.example.com",
-      value: state.instance ?? "",
+      value: state.instance === cloud ? "" : (state.instance ?? typed),
+      oninput: (event) => { typed = event.target.value; },
       autocomplete: "url",
-      "aria-label": t("Instance address"),
+      "aria-label": t("Address of your server"),
       disabled: busy,
     });
     return [
-      h("h1", { textContent: t("Connect your Webstudio instance") }),
-      h("p", { className: "muted", textContent: t("Enter the address where you normally open Webstudio.") }),
+      h("h1", { textContent: t("Where are your projects?") }),
       h(
-        "form",
-        {
-          onsubmit: (event) => {
-            event.preventDefault();
-            act("instance", { address: input.value });
-          },
-        },
-        input,
-        h("button", { className: "primary", textContent: t("Connect"), disabled: busy }),
-        state.instance ? button("Cancel", () => { editing = false; render(true); }) : undefined
+        "ul",
+        { className: "choices" },
+        h(
+          "li",
+          { className: "row" },
+          h(
+            "div",
+            { className: "grow" },
+            h("div", { className: "name", textContent: "Webstudio Cloud" }),
+            h("div", { className: "muted", textContent: new URL(cloud).host })
+          ),
+          button("Continue", () => connect(cloud), { className: "primary" })
+        ),
+        h(
+          "li",
+          {},
+          h("div", { className: "name", textContent: t("Your own server") }),
+          h("div", { className: "muted", textContent: t("Enter the address where you normally open Webstudio.") }),
+          h(
+            "form",
+            {
+              onsubmit: (event) => {
+                event.preventDefault();
+                connect(input.value);
+              },
+            },
+            input,
+            h("button", { textContent: t("Connect"), disabled: busy })
+          )
+        )
       ),
+      state.instance ? button("Cancel", () => { editing = false; render(true); }) : "",
     ];
   };
 
@@ -310,7 +344,7 @@
         button(state.forcedOffline ? "Go back online" : "Work offline", () =>
           act("offline", { offline: !state.forcedOffline })
         ),
-        button("Change instance", () => { editing = true; render(true); }),
+        button("Change server", () => { editing = true; render(true); }),
         h("a", { className: "button primary", href: "/dashboard", textContent: t("All projects") })
       ),
       h("h2", { textContent: t("On this computer") }),

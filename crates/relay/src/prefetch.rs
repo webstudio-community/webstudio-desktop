@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use anyhow::Result;
-use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use bytes::Bytes;
 use futures_util::StreamExt;
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
@@ -51,6 +51,10 @@ async fn download(
     } else {
         format!("{encoded}?{query}")
     };
+    let headers = HeaderMap::from_iter([(
+        HeaderName::from_static("sec-fetch-site"),
+        HeaderValue::from_static("same-origin"),
+    )]);
     let response = session
         .upstream
         .send(
@@ -58,7 +62,7 @@ async fn download(
             Method::GET,
             local,
             &url,
-            HeaderMap::new(),
+            headers,
             None,
             Some(TIMEOUT),
         )

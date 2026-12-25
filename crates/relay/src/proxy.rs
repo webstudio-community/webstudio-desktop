@@ -247,6 +247,11 @@ async fn forward(
         None
     };
     let Some(response) = response else {
+        // Offline, the control page is the list of projects that do open.
+        if local == LocalHost::Dashboard && target.kind == "document" {
+            let location = format!("http://localhost:{port}/_relay/");
+            return Ok((StatusCode::FOUND, [(header::LOCATION, location)]).into_response());
+        }
         return Ok(match find_copy(&session, &host, &target)? {
             Some(cached) if cacheable => from_cache(cached),
             _ => offline_answer(target.kind),
@@ -463,7 +468,7 @@ async fn trpc(
                 .collect();
             return Ok(trpc_response(batch, items, StatusCode::SERVICE_UNAVAILABLE));
         }
-        if procedure == "domain.publish" {
+        if procedure == "domain.publish" && input["destination"] != "static" {
             session.store.set_last_publish(project_id, input)?;
         }
     }

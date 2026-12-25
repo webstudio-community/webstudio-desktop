@@ -49,6 +49,23 @@ fn is_gateway_error(status: StatusCode) -> bool {
     )
 }
 
+/// The builder only serves its pages to what looks like a browser tab.
+pub fn navigation_headers() -> HeaderMap {
+    HeaderMap::from_iter(
+        [
+            ("sec-fetch-mode", "navigate"),
+            ("sec-fetch-dest", "document"),
+            ("sec-fetch-site", "none"),
+        ]
+        .map(|(name, value)| {
+            (
+                HeaderName::from_static(name),
+                HeaderValue::from_static(value),
+            )
+        }),
+    )
+}
+
 impl Upstream {
     pub fn new(instance: Instance, store: &Store) -> Result<Self> {
         let mut builder = reqwest::Client::builder()
@@ -90,6 +107,7 @@ impl Upstream {
     }
 
     /// Sends a request; `None` means the instance cannot be reached.
+    #[expect(clippy::too_many_arguments)]
     pub async fn send(
         &self,
         store: &Store,
@@ -180,6 +198,7 @@ impl Upstream {
     }
 
     /// Calls one tRPC procedure as the builder page would.
+    #[expect(clippy::too_many_arguments)]
     pub async fn call(
         &self,
         store: &Store,
@@ -268,17 +287,13 @@ impl Upstream {
         };
         let mut path = "/".to_owned();
         for _ in 0..MAX_LOGIN_REDIRECTS {
-            let mut headers = HeaderMap::new();
-            headers.insert("sec-fetch-mode", HeaderValue::from_static("navigate"));
-            headers.insert("sec-fetch-dest", HeaderValue::from_static("document"));
-            headers.insert("sec-fetch-site", HeaderValue::from_static("none"));
             let response = self
                 .send(
                     store,
                     Method::GET,
                     &local,
                     &path,
-                    headers,
+                    navigation_headers(),
                     None,
                     Some(CALL_TIMEOUT),
                 )

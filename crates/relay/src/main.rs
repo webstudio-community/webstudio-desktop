@@ -25,7 +25,7 @@ async fn main() -> Result<()> {
         }
     }
     let relay = Relay::start(&data_dir, port).await?;
-    tracing::info!("open {}", relay.url());
+    tracing::info!("open {}", relay.start_url());
     tokio::signal::ctrl_c().await?;
     Ok(())
 }

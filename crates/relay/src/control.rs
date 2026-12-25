@@ -4,14 +4,14 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, anyhow, bail};
 use axum::extract::Request;
-use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 use std::time::Duration;
 
 use crate::hosts::{Instance, LocalHost};
 use crate::sync::Choice;
-use crate::upstream::{CallError, Upstream};
+use crate::upstream::{CallError, Upstream, navigation_headers};
 use crate::{App, Session};
 
 const MAX_BODY: usize = 64 * 1024;
@@ -117,7 +117,7 @@ async fn check(instance: &Instance, directory: &std::path::Path) -> Result<()> {
             Method::GET,
             &LocalHost::Dashboard,
             "/login",
-            HeaderMap::new(),
+            navigation_headers(),
             None,
             Some(Duration::from_secs(15)),
         )
