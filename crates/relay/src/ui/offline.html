@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Offline</title>
+<style>
+  :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 440px; margin: 20vh auto 0; padding: 0 24px; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  a { color: inherit; }
+</style>
+<main>
+  <h1 data-fr="Cette page n'est pas disponible hors ligne">This page is not available offline</h1>
+  <p data-fr="Un projet s'ouvre sans connexion une fois qu'il a été ouvert en ligne sur cet ordinateur.">
+    A project opens without a connection once it has been opened online on this computer.
+  </p>
+  <p><a id="projects" target="_top" href="/" data-fr="Voir mes projets disponibles">See the available projects</a></p>
+</main>
+<script>
+  if (navigator.language.startsWith("fr")) {
+    document.documentElement.lang = "fr";
+    for (const element of document.querySelectorAll("[data-fr]")) {
+      element.textContent = element.dataset.fr;
+    }
+  }
+  document.querySelector("#projects").href = `http://localhost:${location.port}/_relay/`;
+</script>
+</html>

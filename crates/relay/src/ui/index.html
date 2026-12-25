@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Webstudio Desktop</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --line: light-dark(#dcdfe3, #3a3d42);
+    --muted: light-dark(#5d646d, #a2a8b0);
+    --surface: light-dark(#fff, #1c1e21);
+    --accent: light-dark(#0b5fce, #6aa9ff);
+    --accent-text: light-dark(#fff, #0c1520);
+    --warning: light-dark(#8a4b00, #ffbf66);
+    --warning-surface: light-dark(#fff6e8, #2d2415);
+    font: 15px/1.5 system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: light-dark(#f5f6f7, #131416); }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 64px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-bottom: 28px; }
+  h1 { font-size: 22px; margin: 0; overflow-wrap: anywhere; }
+  h2 { font-size: 16px; margin: 32px 0 8px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .grow { flex: 1 1 260px; min-width: 0; }
+  button, .button, input {
+    font: inherit; border-radius: 6px; border: 1px solid var(--line); padding: 7px 12px;
+    background: var(--surface); color: inherit;
+  }
+  button, .button { cursor: pointer; text-decoration: none; white-space: nowrap; }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ul { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  li { padding: 14px 16px; }
+  li + li { border-top: 1px solid var(--line); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .name { font-weight: 600; overflow-wrap: anywhere; }
+  .problem { margin-top: 12px; padding: 12px 14px; border-radius: 6px; background: var(--warning-surface); }
+  .problem strong { color: var(--warning); }
+  .problem .row { margin-top: 10px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+  input { flex: 1 1 260px; min-width: 0; }
+  #error:not(:empty) { margin-bottom: 16px; padding: 10px 14px; border-radius: 6px; background: var(--warning-surface); color: var(--warning); }
+</style>
+<main>
+  <div id="error" role="alert"></div>
+  <div id="app"></div>
+</main>
+<script>
+  const french = {
+    "Connect your Webstudio instance": "Connecter ton instance Webstudio",
+    "Enter the address where you normally open Webstudio.": "Indique l'adresse où tu ouvres Webstudio d'habitude.",
+    "Instance address": "Adresse de l'instance",
+    Connect: "Connecter",
+    Cancel: "Annuler",
+    Connected: "En ligne",
+    "No connection": "Pas de connexion",
+    "Working offline": "Travail hors ligne",
+    "Work offline": "Travailler hors ligne",
+    "Go back online": "Repasser en ligne",
+    "All projects": "Tous les projets",
+    "Change instance": "Changer d'instance",
+    "On this computer": "Sur cet ordinateur",
+    "Open a project from “All projects” while online: it will then be available here without a connection.":
+      "Ouvre un projet depuis « Tous les projets » en étant en ligne : il sera ensuite disponible ici sans connexion.",
+    Open: "Ouvrir",
+    Publish: "Publier",
+    "Publishing…": "Publication…",
+    "Publishing started.": "Publication lancée.",
+    "Publish once from the builder: this button then reuses the same settings.":
+      "Publie une première fois depuis le builder : ce bouton reprendra ensuite les mêmes réglages.",
+    "Up to date": "À jour",
+    "Not available offline": "Pas disponible hors ligne",
+    "Untitled project": "Projet sans titre",
+    "This project also changed on the server": "Ce projet a aussi changé sur le serveur",
+    "The server refused a change": "Le serveur a refusé une modification",
+    "Log in again to send your changes": "Reconnecte-toi pour envoyer tes modifications",
+    "Webstudio was updated: open the project online to send your changes":
+      "Webstudio a été mis à jour : ouvre le projet en ligne pour envoyer tes modifications",
+    "No element was changed on both sides: your changes can be added safely.":
+      "Aucun élément n'a été modifié des deux côtés : tes modifications peuvent être ajoutées sans risque.",
+    "Add my changes": "Ajouter mes modifications",
+    "Try again": "Réessayer",
+    "Keep the server version": "Garder la version du serveur",
+    "The version you do not keep is saved below.": "La version que tu ne gardes pas est conservée plus bas.",
+    "Drop your unsent changes to this project? A copy stays on this computer.":
+      "Abandonner tes modifications non envoyées sur ce projet ? Une copie reste sur cet ordinateur.",
+    "Replaced versions": "Versions remplacées",
+    "Server version": "Version du serveur",
+    "Your version": "Ta version",
+    Download: "Télécharger",
+  };
+  const isFrench = navigator.language.startsWith("fr");
+  document.documentElement.lang = isFrench ? "fr" : "en";
+  const t = (text) => (isFrench && french[text]) || text;
+  const unsent = (count) =>
+    isFrench
+      ? `${count} ${count > 1 ? "modifications" : "modification"} à envoyer`
+      : `${count} unsent ${count > 1 ? "changes" : "change"}`;
+  const overlapping = (count) =>
+    isFrench
+      ? `${count > 1 ? `${count} éléments ont été modifiés` : "1 élément a été modifié"} des deux côtés : ajouter tes modifications remplacera ceux du serveur.`
+      : `${count > 1 ? `${count} elements were` : "1 element was"} changed on both sides: adding your changes will replace the server's.`;
+
+  const app = document.querySelector("#app");
+  const errorBox = document.querySelector("#error");
+  let state;
+  let busy = false;
+  let editing = false;
+  let rendered;
+
+  const h = (tag, props = {}, ...children) => {
+    const element = document.createElement(tag);
+    for (const [name, value] of Object.entries(props)) {
+      if (name in element && name !== "list") {
+        element[name] = value;
+      } else {
+        element.setAttribute(name, value);
+      }
+    }
+    element.append(...children.filter((child) => child !== undefined));
+    return element;
+  };
+
+  const act = async (path, body, success) => {
+    busy = true;
+    errorBox.textContent = "";
+    render(true);
+    try {
+      const response = await fetch(`/_relay/api/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message);
+      }
+      state = result;
+      editing = false;
+      errorBox.textContent = success ?? "";
+    } catch (error) {
+      errorBox.textContent = error.message;
+    }
+    busy = false;
+    render(true);
+  };
+
+  const button = (label, onclick, props = {}) =>
+    h("button", { type: "button", textContent: t(label), onclick, ...props, disabled: busy || props.disabled === true });
+
+  const connectForm = () => {
+    const input = h("input", {
+      name: "address",
+      required: true,
+      placeholder: "https://webstudio.example.com",
+      value: state.instance ?? "",
+      autocomplete: "url",
+      "aria-label": t("Instance address"),
+      disabled: busy,
+    });
+    return [
+      h("h1", { textContent: t("Connect your Webstudio instance") }),
+      h("p", { className: "muted", textContent: t("Enter the address where you normally open Webstudio.") }),
+      h(
+        "form",
+        {
+          onsubmit: (event) => {
+            event.preventDefault();
+            act("instance", { address: input.value });
+          },
+        },
+        input,
+        h("button", { className: "primary", textContent: t("Connect"), disabled: busy }),
+        state.instance ? button("Cancel", () => { editing = false; render(true); }) : undefined
+      ),
+    ];
+  };
+
+  const problems = {
+    conflict: "This project also changed on the server",
+    refused: "The server refused a change",
+    login: "Log in again to send your changes",
+    reload: "Webstudio was updated: open the project online to send your changes",
+  };
+
+  const problem = (project) => {
+    if (problems[project.status] === undefined) {
+      return;
+    }
+    const box = h("div", { className: "problem" }, h("strong", { textContent: t(problems[project.status]) }));
+    if (project.status === "login" || project.status === "reload") {
+      return box;
+    }
+    const isConflict = project.status === "conflict";
+    box.append(
+      h("p", {
+        textContent: !isConflict
+          ? project.message
+          : project.overlap > 0
+            ? overlapping(project.overlap)
+            : t("No element was changed on both sides: your changes can be added safely."),
+      }),
+      h("p", { className: "muted", textContent: t("The version you do not keep is saved below.") }),
+      h(
+        "div",
+        { className: "row" },
+        button(
+          isConflict ? "Add my changes" : "Try again",
+          () => act(`projects/${project.id}/resolve`, { choice: "mine" }),
+          { className: "primary", disabled: !state.online }
+        ),
+        button(
+          "Keep the server version",
+          () => {
+            if (confirm(t("Drop your unsent changes to this project? A copy stays on this computer."))) {
+              act(`projects/${project.id}/resolve`, { choice: "server" });
+            }
+          },
+          { disabled: !state.online }
+        )
+      )
+    );
+    return box;
+  };
+
+  const projectItem = (project) => {
+    const details =
+      project.pending > 0
+        ? unsent(project.pending)
+        : t(project.availableOffline ? "Up to date" : "Not available offline");
+    return h(
+      "li",
+      { id: project.id },
+      h(
+        "div",
+        { className: "row" },
+        h(
+          "div",
+          { className: "grow" },
+          h("div", { className: "name", textContent: project.title || t("Untitled project") }),
+          h("div", { className: "muted", textContent: details })
+        ),
+        button(
+          "Publish",
+          () => act(`projects/${project.id}/publish`, {}, t("Publishing started.")),
+          {
+            disabled: !state.online || !project.canPublish || project.status !== "ok",
+            title: project.canPublish
+              ? ""
+              : t("Publish once from the builder: this button then reuses the same settings."),
+          }
+        ),
+        h("a", {
+          className: "button primary",
+          href: `http://p-${project.id}.localhost:${state.port}/`,
+          textContent: t("Open"),
+        })
+      ),
+      problem(project)
+    );
+  };
+
+  const backupItem = (backup) =>
+    h(
+      "li",
+      { className: "row" },
+      h(
+        "div",
+        { className: "grow" },
+        h("div", { className: "name", textContent: backup.title || t("Untitled project") }),
+        h("div", {
+          className: "muted",
+          textContent: `${t(backup.origin === "server" ? "Server version" : "Your version")} · ${new Date(backup.createdAt * 1000).toLocaleString()}`,
+        })
+      ),
+      h("a", { className: "button", href: `/_relay/api/backups/${backup.id}`, download: "", textContent: t("Download") })
+    );
+
+  const render = (force) => {
+    if (state === undefined) {
+      return;
+    }
+    if (state.instance === null || editing) {
+      // Refreshing would erase the address being typed.
+      if (force || rendered !== "form") {
+        app.replaceChildren(...connectForm());
+        rendered = "form";
+      }
+      return;
+    }
+    const snapshot = JSON.stringify(state);
+    if (!force && rendered === snapshot) {
+      return;
+    }
+    rendered = snapshot;
+    const connection = state.forcedOffline ? "Working offline" : state.online ? "Connected" : "No connection";
+    app.replaceChildren(
+      h(
+        "header",
+        {},
+        h(
+          "div",
+          { className: "grow" },
+          h("h1", { textContent: new URL(state.instance).host }),
+          h("p", { className: "muted", id: "connection", textContent: t(connection) })
+        ),
+        button(state.forcedOffline ? "Go back online" : "Work offline", () =>
+          act("offline", { offline: !state.forcedOffline })
+        ),
+        button("Change instance", () => { editing = true; render(true); }),
+        h("a", { className: "button primary", href: "/dashboard", textContent: t("All projects") })
+      ),
+      h("h2", { textContent: t("On this computer") }),
+      state.projects.length > 0
+        ? h("ul", {}, ...state.projects.map(projectItem))
+        : h("p", {
+            className: "muted",
+            textContent: t("Open a project from “All projects” while online: it will then be available here without a connection."),
+          }),
+      ...(state.backups.length > 0
+        ? [h("h2", { textContent: t("Replaced versions") }), h("ul", {}, ...state.backups.map(backupItem))]
+        : [])
+    );
+  };
+
+  const refresh = async () => {
+    if (busy) {
+      return;
+    }
+    try {
+      const response = await fetch("/_relay/api/status");
+      const next = await response.json();
+      if (!busy) {
+        state = next;
+        render();
+      }
+    } catch {
+      // The relay is restarting: the next refresh will tell.
+    }
+  };
+
+  refresh().then(() => {
+    const selected = new URLSearchParams(location.search).get("project");
+    document.getElementById(selected ?? "")?.scrollIntoView({ block: "center" });
+  });
+  setInterval(refresh, 2000);
+</script>
+</html>

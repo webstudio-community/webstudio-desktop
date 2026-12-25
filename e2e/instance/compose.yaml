@@ -1,0 +1,83 @@
+# Throwaway Webstudio instance for the end-to-end tests. Never deploy it: the
+# secrets are public and the cookies are not secure.
+name: webstudio-desktop-e2e
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: e2e
+      POSTGRES_DB: webstudio
+    configs:
+      - source: postgres_init
+        target: /docker-entrypoint-initdb.d/init.sql
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # The init server only listens on the socket: -h waits for the real one.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+
+  migrate:
+    image: ${BUILDER_IMAGE:-ghcr.io/webstudio-community/builder:latest}
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint:
+      - /prisma/node_modules/.bin/prisma
+      - migrate
+      - deploy
+      - --schema=/app/prisma/schema.prisma
+    environment:
+      DATABASE_URL: postgresql://postgres:e2e@db:5432/webstudio
+      DIRECT_URL: postgresql://postgres:e2e@db:5432/webstudio
+
+  postgrest:
+    image: postgrest/postgrest:v12.2.12
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGRST_DB_URI: postgresql://postgres:e2e@db:5432/webstudio
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_SCHEMAS: public
+
+  app:
+    image: ${BUILDER_IMAGE:-ghcr.io/webstudio-community/builder:latest}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgrest:
+        condition: service_started
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      POSTGREST_URL: http://postgrest:3000
+      DATABASE_URL: postgresql://postgres:e2e@db:5432/webstudio
+      DIRECT_URL: postgresql://postgres:e2e@db:5432/webstudio
+      AUTH_SECRET: e2e-secret
+      DEV_LOGIN: "true"
+      DEV_LOGIN_EMAIL: e2e@example.com
+      DEPLOYMENT_ENVIRONMENT: development
+      DEPLOYMENT_URL: http://localhost:3000
+      ALLOW_INSECURE_COOKIES: "true"
+      AUTH_WS_CLIENT_ID: e2e
+      AUTH_WS_CLIENT_SECRET: e2e-client-secret
+      FEATURES: "*"
+      USER_PLAN: Pro
+      TRPC_SERVER_API_TOKEN: e2e-token
+
+configs:
+  postgres_init:
+    content: |
+      CREATE SCHEMA IF NOT EXISTS extensions;
+      CREATE EXTENSION IF NOT EXISTS "uuid-ossp" SCHEMA extensions;
+      ALTER DATABASE webstudio SET search_path TO "$$user", public, extensions;
+      CREATE ROLE anon NOLOGIN;
+      GRANT USAGE ON SCHEMA public TO anon;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon;
