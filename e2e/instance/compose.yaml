@@ -52,7 +52,8 @@ services:
       postgrest:
         condition: service_started
     ports:
-      - "127.0.0.1:3000:3000"
+      # The tests own port 3000, to cut the network between the relay and here.
+      - "127.0.0.1:3001:3000"
     environment:
       NODE_ENV: production
       PORT: 3000
